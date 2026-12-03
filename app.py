@@ -49,8 +49,6 @@ stores = con.execute("""
     ORDER BY store_name
 """).fetchdf()
 
-# Check that the resources loaded correctly
-st.success("Store data and prediction model loaded successfully.")
 
 # Create the customer input section
 st.header("Plan Your Express Order")
