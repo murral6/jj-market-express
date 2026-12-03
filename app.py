@@ -96,3 +96,118 @@ selected_datetime = datetime.combine(
 # Display the selected options
 st.write(
     f"Checking availability for **{selected_datetime.strftime('%B %d, %Y at %I:%M %p')}**"
+
+# Display the store activity dashboard
+st.header("Current Store Activity")
+
+# Retrieve orders placed at the selected store and date, up to the selected time
+activity_orders = con.execute("""
+    SELECT
+        order_id,
+        placed_ts,
+        ready_ts,
+        pickup_ts,
+        cancel_ts
+    FROM orders_clean
+    WHERE store_id = ?
+      AND CAST(placed_ts AS DATE) = ?
+      AND placed_ts <= ?
+""", [selected_store, selected_date, selected_datetime]).fetchdf()
+
+# Convert timestamp columns to datetime
+timestamp_columns = ["placed_ts", "ready_ts", "pickup_ts", "cancel_ts"]
+
+for column in timestamp_columns:
+    activity_orders[column] = pd.to_datetime(activity_orders[column])
+
+# Set the beginning of the activity window
+opening_time = datetime.combine(selected_date, time(8, 0))
+
+# Create 15-minute intervals from opening until the selected time
+time_points = pd.date_range(
+    start=opening_time,
+    end=selected_datetime,
+    freq="15min"
+)
+
+# Calculate orders placed and open orders at each interval
+activity_data = []
+
+for current_time in time_points:
+
+    # Count orders placed during the previous 15-minute interval
+    interval_start = current_time - timedelta(minutes=15)
+
+    orders_placed = activity_orders[
+        (activity_orders["placed_ts"] > interval_start) &
+        (activity_orders["placed_ts"] <= current_time)
+    ].shape[0]
+
+    # Determine which orders are still open at this time
+    completion_time = activity_orders["ready_ts"].fillna(
+        activity_orders["pickup_ts"]
+    )
+
+    open_orders = activity_orders[
+        (activity_orders["placed_ts"] <= current_time) &
+        (completion_time.isna() | (completion_time > current_time)) &
+        (activity_orders["cancel_ts"].isna() |
+         (activity_orders["cancel_ts"] > current_time))
+    ].shape[0]
+
+    activity_data.append({
+        "time": current_time,
+        "orders_placed": orders_placed,
+        "open_orders": open_orders
+    })
+
+# Convert activity results into a DataFrame
+activity_df = pd.DataFrame(activity_data)
+
+# Plot orders placed and open orders
+activity_chart = px.line(
+    activity_df,
+    x="time",
+    y=["orders_placed", "open_orders"],
+    title="Store Activity: Orders Placed and Open Orders",
+    labels={
+        "time": "Time",
+        "value": "Number of Orders",
+        "variable": "Activity"
+    },
+    markers=True
+)
+
+st.plotly_chart(activity_chart, use_container_width=True)
+
+
+# Retrieve scheduled pickers for the selected store and date
+staffing_data = con.execute("""
+    SELECT
+        hour,
+        pickers_scheduled
+    FROM staffing
+    WHERE store_id = ?
+      AND date = ?
+      AND hour <= ?
+    ORDER BY hour
+""", [
+    selected_store,
+    selected_date,
+    selected_datetime.hour
+]).fetchdf()
+
+# Display scheduled pickers by hour
+staffing_chart = px.bar(
+    staffing_data,
+    x="hour",
+    y="pickers_scheduled",
+    title="Scheduled Pickers by Hour",
+    labels={
+        "hour": "Hour of Day",
+        "pickers_scheduled": "Scheduled Pickers"
+    }
+)
+
+st.plotly_chart(staffing_chart, use_container_width=True)
+    
