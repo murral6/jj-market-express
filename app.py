@@ -210,4 +210,94 @@ staffing_chart = px.bar(
 )
 
 st.plotly_chart(staffing_chart, use_container_width=True)
+
+# Display the predicted wait-time section
+st.header("Your Estimated Wait Time")
+
+# Retrieve the number of pickers scheduled at the selected time
+staffing_row = con.execute("""
+    SELECT pickers_scheduled
+    FROM staffing
+    WHERE store_id = ?
+      AND date = ?
+      AND hour = ?
+    LIMIT 1
+""", [
+    selected_store,
+    selected_date,
+    selected_datetime.hour
+]).fetchone()
+
+# Retrieve the weather conditions at the selected time
+weather_row = con.execute("""
+    SELECT temp_c, precip_mm
+    FROM weather
+    WHERE date = ?
+      AND hour = ?
+    LIMIT 1
+""", [
+    selected_date,
+    selected_datetime.hour
+]).fetchone()
+
+# Retrieve typical basket characteristics from previously placed orders
+basket = con.execute("""
+    SELECT
+        MEDIAN(n_items),
+        MEDIAN(n_frozen),
+        MEDIAN(basket_value)
+    FROM orders_clean
+    WHERE store_id = ?
+      AND placed_ts <= ?
+""", [
+    selected_store,
+    selected_datetime
+]).fetchone()
+
+
+# Generate a prediction if all required information is available
+if staffing_row and weather_row and basket and all(
+    value is not None for value in [*staffing_row, *weather_row, *basket]
+):
+
+    # Set the promised preparation time based on order type
+    promised_minutes = 45 if selected_channel == "curbside" else 35
+
+    # Create the input features for a new order
+    prediction_input = pd.DataFrame([{
+        "n_items": basket[0],
+        "n_frozen": basket[1],
+        "basket_value": basket[2],
+        "minutes_since_placement": 0,
+        "minutes_until_promise": promised_minutes,
+        "picking_started": 0,
+        "minutes_since_picking": 0,
+        "pickers_scheduled": staffing_row[0],
+        "temp_c": weather_row[0],
+        "precip_mm": weather_row[1],
+        "channel": selected_channel
+    }])
+
+    # Predict the remaining time until pickup
+    predicted_wait = pickup_model.predict(prediction_input)[0]
+
+    # Calculate the approximate 90% prediction range
+    lower_wait = max(0, predicted_wait - 10.94)
+    upper_wait = max(0, predicted_wait + 11.33)
+
+    # Display the predicted wait-time range
+    st.subheader(
+        f"{round(lower_wait)}–{round(upper_wait)} minutes"
+    )
+
+    st.caption(
+        f"Estimated wait: {round(predicted_wait)} minutes. "
+        "The range reflects historical model prediction errors."
+    )
+
+else:
+    st.warning(
+        "Prediction unavailable. Historical staffing, weather, "
+        "or order information is missing for this selection."
+    )
     
