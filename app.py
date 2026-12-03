@@ -124,62 +124,72 @@ for column in timestamp_columns:
 # Set the beginning of the activity window
 opening_time = datetime.combine(selected_date, time(8, 0))
 
-# Create 15-minute intervals from opening until the selected time
-time_points = pd.date_range(
-    start=opening_time,
-    end=selected_datetime,
-    freq="15min"
-)
+# Check whether the selected time is before the recorded opening time
+if selected_datetime < opening_time:
 
-# Calculate orders placed and open orders at each interval
-activity_data = []
-
-for current_time in time_points:
-
-    # Count orders placed during the previous 15-minute interval
-    interval_start = current_time - timedelta(minutes=15)
-
-    orders_placed = activity_orders[
-        (activity_orders["placed_ts"] > interval_start) &
-        (activity_orders["placed_ts"] <= current_time)
-    ].shape[0]
-
-    # Determine which orders are still open at this time
-    completion_time = activity_orders["ready_ts"].fillna(
-        activity_orders["pickup_ts"]
+    st.info(
+        "This store has not opened yet. Store activity is unavailable "
+        "for the selected time."
     )
 
-    open_orders = activity_orders[
-        (activity_orders["placed_ts"] <= current_time) &
-        (completion_time.isna() | (completion_time > current_time)) &
-        (activity_orders["cancel_ts"].isna() |
-         (activity_orders["cancel_ts"] > current_time))
-    ].shape[0]
+else:
 
-    activity_data.append({
-        "time": current_time,
-        "orders_placed": orders_placed,
-        "open_orders": open_orders
-    })
+    # Create 15-minute intervals from opening until the selected time
+    time_points = pd.date_range(
+        start=opening_time,
+        end=selected_datetime,
+        freq="15min"
+    )
 
-# Convert activity results into a DataFrame
-activity_df = pd.DataFrame(activity_data)
+    # Calculate orders placed and open orders at each interval
+    activity_data = []
 
-# Plot orders placed and open orders
-activity_chart = px.line(
-    activity_df,
-    x="time",
-    y=["orders_placed", "open_orders"],
-    title="Store Activity: Orders Placed and Open Orders",
-    labels={
-        "time": "Time",
-        "value": "Number of Orders",
-        "variable": "Activity"
-    },
-    markers=True
-)
+    for current_time in time_points:
 
-st.plotly_chart(activity_chart, use_container_width=True)
+        # Count orders placed during the previous 15 minutes
+        interval_start = current_time - timedelta(minutes=15)
+
+        orders_placed = activity_orders[
+            (activity_orders["placed_ts"] > interval_start) &
+            (activity_orders["placed_ts"] <= current_time)
+        ].shape[0]
+
+        # Determine which orders are still open
+        completion_time = activity_orders["ready_ts"].fillna(
+            activity_orders["pickup_ts"]
+        )
+
+        open_orders = activity_orders[
+            (activity_orders["placed_ts"] <= current_time) &
+            (completion_time.isna() | (completion_time > current_time)) &
+            (activity_orders["cancel_ts"].isna() |
+             (activity_orders["cancel_ts"] > current_time))
+        ].shape[0]
+
+        activity_data.append({
+            "time": current_time,
+            "orders_placed": orders_placed,
+            "open_orders": open_orders
+        })
+
+    # Convert results into a DataFrame
+    activity_df = pd.DataFrame(activity_data)
+
+    # Plot orders placed and open orders
+    activity_chart = px.line(
+        activity_df,
+        x="time",
+        y=["orders_placed", "open_orders"],
+        title="Store Activity: Orders Placed and Open Orders",
+        labels={
+            "time": "Time",
+            "value": "Number of Orders",
+            "variable": "Activity"
+        },
+        markers=True
+    )
+
+    st.plotly_chart(activity_chart, use_container_width=True)
 
 # Display the predicted wait-time section
 st.header("Your Estimated Wait Time")
