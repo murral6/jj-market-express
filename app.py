@@ -51,3 +51,48 @@ stores = con.execute("""
 
 # Check that the resources loaded correctly
 st.success("Store data and prediction model loaded successfully.")
+
+# Create the customer input section
+st.header("Plan Your Express Order")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    # Allow the customer to select a store
+    selected_store = st.selectbox(
+        "Choose a store",
+        options=stores["store_id"].tolist(),
+        format_func=lambda x: stores.loc[
+            stores["store_id"] == x, "store_name"
+        ].iloc[0]
+    )
+
+    # Allow the customer to select an order date
+    selected_date = st.date_input(
+        "Select a date",
+        value=date(2026, 10, 10)
+    )
+
+with col2:
+    # Allow the customer to select a time
+    selected_time = st.time_input(
+        "Select a time",
+        value=time(17, 0)
+    )
+
+    # Allow the customer to select an order type
+    selected_channel = st.radio(
+        "Order type",
+        options=["curbside", "courier"],
+        horizontal=True
+    )
+
+# Combine the selected date and time
+selected_datetime = datetime.combine(
+    selected_date,
+    selected_time
+)
+
+# Display the selected options
+st.write(
+    f"Checking availability for **{selected_datetime.strftime('%B %d, %Y at %I:%M %p')}**"
