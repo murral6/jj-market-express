@@ -181,37 +181,6 @@ activity_chart = px.line(
 
 st.plotly_chart(activity_chart, use_container_width=True)
 
-
-# Retrieve scheduled pickers for the selected store and date
-staffing_data = con.execute("""
-    SELECT
-        hour,
-        pickers_scheduled
-    FROM staffing
-    WHERE store_id = ?
-      AND date = ?
-      AND hour <= ?
-    ORDER BY hour
-""", [
-    selected_store,
-    selected_date,
-    selected_datetime.hour
-]).fetchdf()
-
-# Display scheduled pickers by hour
-staffing_chart = px.bar(
-    staffing_data,
-    x="hour",
-    y="pickers_scheduled",
-    title="Scheduled Pickers by Hour",
-    labels={
-        "hour": "Hour of Day",
-        "pickers_scheduled": "Scheduled Pickers"
-    }
-)
-
-st.plotly_chart(staffing_chart, use_container_width=True)
-
 # Display the predicted wait-time section
 st.header("Your Estimated Wait Time")
 
