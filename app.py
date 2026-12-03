@@ -184,6 +184,26 @@ st.plotly_chart(activity_chart, use_container_width=True)
 # Display the predicted wait-time section
 st.header("Your Estimated Wait Time")
 
+# Check whether the selected hour has historical staffing records
+staffing_available = con.execute("""
+    SELECT COUNT(*)
+    FROM staffing
+    WHERE store_id = ?
+      AND date = ?
+      AND hour = ?
+""", [
+    selected_store,
+    selected_date,
+    selected_datetime.hour
+]).fetchone()[0] > 0
+
+# Display a message if the store is outside its recorded operating hours
+if not staffing_available:
+    st.info(
+        "This store is currently outside its recorded operating hours. "
+        "A wait-time estimate is unavailable for this time."
+    )
+
 # Retrieve the number of pickers scheduled at the selected time
 staffing_row = con.execute("""
     SELECT pickers_scheduled
