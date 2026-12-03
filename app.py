@@ -96,6 +96,7 @@ selected_datetime = datetime.combine(
 # Display the selected options
 st.write(
     f"Checking availability for **{selected_datetime.strftime('%B %d, %Y at %I:%M %p')}**"
+)
 
 # Display the store activity dashboard
 st.header("Current Store Activity")
