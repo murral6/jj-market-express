@@ -1,7 +1,7 @@
 streamlit
 duckdb
 pandas
-numpy
+numpy==2.4.6
 joblib
-scikit-learn
+scikit-learn==1.6.1
 plotly
