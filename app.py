@@ -285,7 +285,7 @@ if staffing_row and weather_row and basket and all(
         "The range reflects historical model prediction errors."
     )
 
-else:
+elif staffing_available:
     st.warning(
         "Prediction unavailable. Historical staffing, weather, "
         "or order information is missing for this selection."
